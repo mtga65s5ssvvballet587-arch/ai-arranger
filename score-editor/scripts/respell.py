@@ -18,7 +18,7 @@ the sound did not change (only a planned cut shortens a note, by an 8th).
 import sys, os, copy, json, argparse, collections, xml.etree.ElementTree as ET
 from fractions import Fraction
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from msx import Score, length, NAME
+from msx import Score, length, NAME, timeline
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("src"); ap.add_argument("dst"); ap.add_argument("--plan", help="breaths.json from breaths.py")
 A = ap.parse_args()
@@ -68,14 +68,14 @@ for si in SUNG:
     flat = []                                   # (measure index, tick, chord element, tied to the next chord)
     B = 0                                       # absolute tick of the bar start
     for mi, m in enumerate(st.findall("Measure")):
-        B0 = B; B += sum(length(k) for k in m.find("voice") if k.tag in ("Chord", "Rest"))
+        B0 = B; B += sum(n for t, k, n in timeline(m.find("voice")))
         vs = m.findall("voice")
         v = vs[0]; kids = list(v)
-        if len(vs) != 1 or any(k.tag in ("Tuplet", "endTuplet", "location") for k in kids):
-            t = 0
-            for k in kids:
+        # bars these rules do not cover (voices, tuplets, 32nd notes) are left as written
+        if len(vs) != 1 or any(k.tag in ("Tuplet", "endTuplet", "location") for k in kids) \
+                or any(k.tag in ("Chord", "Rest") and length(k) not in NAME for k in kids):
+            for t, k, n in timeline(v):
                 if k.tag == "Chord": flat.append([mi, t, k, any(tie(nt, "next") is not None for nt in k.findall("Note"))])
-                if k.tag in ("Chord", "Rest"): t += length(k)
             continue
         # 1. read: annotations by tick, segments (merged tied notes, merged rests)
         ann = collections.defaultdict(list); segs = []; t = 0

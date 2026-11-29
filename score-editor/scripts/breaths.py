@@ -17,7 +17,7 @@ Automatic rule, for every stretch of notes without a rest (ties joined):
 """
 import sys, os, json, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from msx import Score, length, lyric, tie, parse_staves
+from msx import Score, lyric, tie, parse_staves, timeline
 
 
 def main():
@@ -41,9 +41,9 @@ def main():
     for si in s.sung_staves():
         notes = []; t = 0; tied = False; runs = []; run = None
         for m in s.staves[si].findall("Measure"):
-            for k in m.find("voice"):
+            for _, k, n_ in timeline(m.find("voice")):
                 if k.tag == "Chord":
-                    nt = k.find("Note"); n_ = length(k)
+                    nt = k.find("Note")
                     if tied and notes and notes[-1][1] == t: notes[-1][1] = t + n_
                     else:
                         notes.append([t, t + n_, nt.findtext("head") == "cross", lyric(k) or ""])
@@ -51,7 +51,7 @@ def main():
                     tied = tie(nt, "next") is not None; t += n_
                 elif k.tag == "Rest":
                     if run: run[1] = len(notes); runs.append(run); run = None
-                    t += length(k); tied = False
+                    t += n_; tied = False
         if run: run[1] = len(notes); runs.append(run)
 
         def best(seg, margin):
@@ -87,7 +87,10 @@ def main():
             for part in split(seg, 64, 24, "cut"):
                 split(part, 32, 12, "breath")
             if si in nocut: del plan["cut"][ncut:]       # the note shapes stay: only the commas are kept
-    plan["breath"] = sorted({tuple(x) for x in plan["breath"]}); plan["cut"] = sorted({tuple(x) for x in plan["cut"]})
+    for kind in ("breath", "cut"):                      # a point inside a tuplet / after a 32nd is not on the 16th grid
+        off = [x for x in plan[kind] if x[1] != int(x[1])]
+        for si, t in off: print(f"  WARNING {names[si]}: {kind} at a point off the 16th grid (tuplet or 32nd) skipped")
+        plan[kind] = sorted({(x[0], int(x[1])) for x in plan[kind] if x[1] == int(x[1])})
     json.dump(plan, open(a.out, "w")); print(len(plan["cut"]), "rests cut,", len(plan["breath"]), "breath marks ->", a.out)
 
 

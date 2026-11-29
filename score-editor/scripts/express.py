@@ -23,7 +23,7 @@ it had before is written again (also when the hairpin ends on rests: at the staf
 import sys, os, json, argparse, collections, xml.etree.ElementTree as ET
 from fractions import Fraction
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from msx import Score, length, lyric, tied_in, tied_out, parse_staves, first_event_index
+from msx import Score, length, timeline, lyric, tied_in, tied_out, parse_staves, first_event_index
 
 VEL = dict(pp=33, p=49, mp=64, mf=80, f=96, ff=112, fff=126)
 
@@ -69,10 +69,9 @@ def main():
 
     def first_chord(si, bar, upto):
         for b in range(bar, upto + 1):
-            v = V(si, b); t = 0
-            for c in v:
+            v = V(si, b)
+            for t, c, n in timeline(v):
                 if c.tag == "Chord" and not tied_in(c): return b, v, c, t
-                if c.tag in ("Chord", "Rest"): t += length(c)
         return None
 
     def dynamic(d):

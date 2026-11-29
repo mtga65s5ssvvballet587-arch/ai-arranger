@@ -11,7 +11,7 @@
 """
 import sys, argparse, collections, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from msx import Score, length, text_of, lyric, tie, pitch_name, parse_bars, parse_staves
+from msx import Score, timeline, text_of, lyric, tie, pitch_name, parse_bars, parse_staves
 
 TEXTS = {"StaffText", "SystemText", "RehearsalMark", "Tempo", "Expression", "InstrumentChange", "Fingering", "Sticking",
          "PlayTechAnnotation", "Marker", "Jump"}
@@ -21,12 +21,12 @@ def bar_line(s, si, bar):
     out = []
     for k, v in enumerate(s.measure(si, bar).findall("voice")):
         if k: out.append("|")
-        for e in v:
-            if e.tag == "Rest": out.append(f"r:{length(e)}")
+        for _, e, L in timeline(v):
+            if e.tag == "Rest": out.append(f"r:{L}")
             elif e.tag == "Chord":
                 n = e.find("Note"); ly = lyric(e)
                 p = "x" if s.is_percussion(si) else "+".join(pitch_name(int(x.findtext("pitch"))) for x in e.findall("Note"))
-                out.append(f"{p}:{length(e)}{'~' if tie(n, 'next') is not None else ''}{f'({ly})' if ly else ''}")
+                out.append(f"{p}:{L}{'~' if tie(n, 'next') is not None else ''}{f'({ly})' if ly else ''}")
             elif e.tag == "Dynamic": out.append(f"[Dynamic:{e.findtext('subtype')}]")
             elif e.tag in TEXTS: out.append(f"[{e.tag}:{text_of(e)}]")
     return " ".join(out)
